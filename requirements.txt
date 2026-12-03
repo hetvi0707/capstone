@@ -1,0 +1,4 @@
+google-adk>=1.25,<2
+google-cloud-firestore>=2.20,<3
+opentelemetry-sdk>=1.30,<2
+opentelemetry-exporter-gcp-trace>=1.9,<2

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus support</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; padding: 3rem 1rem; font: 16px/1.6 system-ui, sans-serif; color: #162330; background: #f2f5f4 }
+  main { max-width: 42rem; margin: auto }
+  h1 { font-size: 2.6rem; line-height: 1.2; margin: 0 0 .5rem }
+  form, section { margin-top: 1rem; border: 1px solid #c8d8d3; border-radius: .9rem; background: white; padding: 1.15rem }
+  form label { display: block; font-weight: 650 }
+  textarea { width: 100%; min-height: 6rem; font: inherit; margin: .5rem 0; padding: .7rem; border: 1px solid #819a90; border-radius: .5rem }
+  button { padding: .6rem 1.1rem; background: #125945; color: white; border: 0; border-radius: .45rem; font: inherit; cursor: pointer }
+  button:disabled { opacity: .6; cursor: wait }
+  h2 { font-size: 1.15rem; margin: 0 0 .4rem }
+  ul { padding-left: 1.35rem; margin: .3rem 0 }
+  li { overflow-wrap: anywhere }
+  small { color: #3a5951; overflow-wrap: anywhere }
+</style>
+</head>
+<body>
+<main>
+<h1>Campus support</h1>
+<p>Search campus jobs, find advising times, or file a Wi-Fi support ticket. Use fictional data for the demo.</p>
+<form id="chat">
+  <label for="question">What can we help you with?</label>
+  <textarea id="question" required maxlength="600">Find campus jobs with weekend shifts, show me advising slots, and open a Wi-Fi ticket.</textarea>
+  <button id="send">Send request</button>
+</form>
+<section aria-live="polite">
+  <h2>Progress</h2>
+  <ul id="progress"></ul>
+  <small id="reference"></small>
+</section>
+<section aria-live="polite">
+  <h2>Results</h2>
+  <ul id="results"></ul>
+</section>
+</main>
+<script>
+const el = (id) => document.getElementById(id);
+function add(target, text) {
+  const item = document.createElement("li");
+  item.textContent = text;
+  el(target).append(item);
+}
+function show(frame) {
+  el("reference").textContent = "Request ID " + frame.request_id;
+  if (frame.event === "progress") {
+    add("progress", frame.agent + " · " + frame.state);
+    return;
+  }
+  const {jobs, advising, it} = frame.results;
+  if (jobs) {
+    if (!jobs.jobs.length) add("results", "No matching campus jobs.");
+    for (const job of jobs.jobs) add("results", job.title + " · " + job.hours + " hours/week · " + job.schedule);
+  }
+  if (advising) add("results", "Advising · " + advising.available_slots.join(", ") + " Eastern");
+  if (it) add("results", "Wi-Fi ticket · " + it.ticket_id + " · " + it.status);
+  for (const [agent, reason] of Object.entries(frame.errors)) add("results", agent + " · " + reason);
+  if (frame.hint) add("results", frame.hint);
+}
+el("chat").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  el("send").disabled = true;
+  el("progress").replaceChildren();
+  el("results").replaceChildren();
+  el("reference").textContent = "";
+  try {
+    const res = await fetch("/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text: el("question").value})});
+    if (!res.ok) {
+      const payload = await res.json();
+      throw new Error(payload.error || "Request failed");
+    }
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    let finished = false;
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += value;
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop();
+      for (const frame of frames) {
+        if (frame.startsWith("data: ")) {
+          const payload = JSON.parse(frame.slice(6));
+          show(payload);
+          finished ||= payload.event === "final";
+        }
+      }
+    }
+    if (!finished) throw new Error("The stream closed before the final answer.");
+  } catch (error) {
+    add("results", error.message);
+  } finally {
+    el("send").disabled = false;
+  }
+});
+</script>
+</body>
+</html>
