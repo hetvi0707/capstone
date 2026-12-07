@@ -2,6 +2,12 @@ __pycache__/
 .venv/
 evidence/
 .env
+.env.*
+!.env.example
+*-key.json
+*credentials*.json
+service-account*.json
+application_default_credentials.json
 *.sqlite3
 *.pyc
 *.zip

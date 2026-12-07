@@ -27,11 +27,11 @@ python verify.py --smoke --out evidence/local/smoke.json
 ## 2. Deploy to GCP from Cloud Shell
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/). Select your class-credit project. Ensure billing is enabled and create a budget alert under **Billing → Budgets & alerts**. The alert is a notification threshold.
-2. Click **Activate Cloud Shell** at the top of the console. Use the Cloud Shell menu to upload **campus-capstone.zip** to your Cloud Shell home directory. Unpack and enter the source folder:
+2. Click **Activate Cloud Shell** at the top of the console. Clone the repository and enter it:
 
    ```bash
    cd ~
-   unzip campus-capstone.zip
+   git clone https://github.com/hetvi0707/capstone.git campus-capstone
    cd campus-capstone
    ```
 
@@ -146,6 +146,17 @@ git add .
 git commit -m "Add campus support capstone"
 git remote add origin YOUR_REPOSITORY_CLONE_URL
 git push -u origin main
+```
+
+## 5. Clean up after grading
+
+Delete everything the deployment created, or delete the whole project (stops all billing; recoverable for 30 days):
+
+```bash
+export PROJECT_ID=your-project-id REGION=us-central1
+bash teardown.sh
+# or
+gcloud projects delete "$PROJECT_ID"
 ```
 
 ## Design and scope
